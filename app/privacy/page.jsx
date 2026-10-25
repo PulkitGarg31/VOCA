@@ -7,7 +7,7 @@ export default function PrivacyPage() {
     <InfoPage
       title="Privacy Policy"
       tagline="What we collect, why we collect it, and the control you keep over it."
-      updated="July 25, 2026"
+      updated="October 25, 2026"
     >
       <InfoSection heading="1. What we collect">
         <p>
@@ -23,6 +23,12 @@ export default function PrivacyPage() {
           Chat data: the messages you exchange with the AI tutor, stored so your
           conversations can be reopened later.
         </p>
+        <p>
+          AI usage: how many free AI requests your account has used, plus a usage
+          count per IP address, so the free limits can be enforced. If you add your
+          own AI provider key in Settings, it is stored encrypted and used only for
+          your requests.
+        </p>
       </InfoSection>
       <InfoSection heading="2. How we use it">
         <p>
@@ -31,11 +37,18 @@ export default function PrivacyPage() {
           not sell your data or use it for advertising.
         </p>
       </InfoSection>
-      <InfoSection heading="3. AI processing">
+      <InfoSection heading="3. AI and dictionary services">
         <p>
           When you use the AI chat or word help, the relevant text is sent to our AI
-          provider (Google Gemini) to generate a response. Only what is needed for
-          the answer is sent, and it is not used by us for anything else.
+          provider (NVIDIA) to generate a response. If you add your own key in
+          Settings, it goes to the provider you chose instead (NVIDIA, OpenAI, Google
+          Gemini, or Anthropic). Only what is needed for the answer is sent, and it is
+          not used by us for anything else.
+        </p>
+        <p>
+          When you look up a word, only that word is sent to public dictionary
+          services (Free Dictionary API, Wiktionary, and Datamuse) to fetch its
+          definition and pronunciation.
         </p>
       </InfoSection>
       <InfoSection heading="4. Cookies and sessions">

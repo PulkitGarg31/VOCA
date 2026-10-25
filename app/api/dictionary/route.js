@@ -5,7 +5,8 @@ import { fetchDictionary } from "@/lib/dictionary";
 import { rateLimited } from "@/lib/rateLimit";
 
 // GET /api/dictionary?word=ephemeral
-// Proxies to the Free Dictionary API and returns a clean response.
+// Looks the word up (Free Dictionary API, with Wiktionary/Datamuse fallback —
+// see lib/dictionary.js) and returns a clean response.
 // Authenticated only — matches the rest of the API surface.
 export async function GET(req) {
   const session = await getServerSession(authOptions);
@@ -36,6 +37,9 @@ export async function GET(req) {
     return NextResponse.json(result);
   } catch (err) {
     console.error("Dictionary fetch error:", err);
-    return NextResponse.json({ error: "Failed to fetch dictionary data" }, { status: 500 });
+    return NextResponse.json(
+      { error: "The dictionary is temporarily unavailable. Please try again in a moment." },
+      { status: 503 }
+    );
   }
 }

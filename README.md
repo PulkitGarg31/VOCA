@@ -1,6 +1,6 @@
 # Voca — Vocabulary Learning Platform
 
-A full-stack vocabulary learning platform to store, organize, and practice English words — with AI-powered word discovery via **LangChain + Gemini**, automated word detail retrieval via the **Dictionary API**, and progress tracking through a **MongoDB + Next.js** backend.
+A full-stack vocabulary learning platform to store, organize, and practice English words — with AI-powered word discovery via **LangChain + NVIDIA NIM**, automated word detail retrieval via free **dictionary APIs**, and progress tracking through a **MongoDB + Next.js** backend.
 
 ---
 
@@ -12,8 +12,8 @@ A full-stack vocabulary learning platform to store, organize, and practice Engli
 | UI | React 18 + Tailwind CSS |
 | Database | MongoDB + Mongoose |
 | Auth | NextAuth.js (Credentials) |
-| AI Chatbot | LangChain + Google Gemini 1.5 Flash |
-| Dictionary | Free Dictionary API (dictionaryapi.dev) |
+| AI Chatbot | LangChain + NVIDIA NIM (users can bring their own NVIDIA/OpenAI/Gemini/Anthropic key) |
+| Dictionary | Free Dictionary API (dictionaryapi.dev), with Wiktionary + Datamuse fallback |
 
 ---
 
@@ -172,15 +172,11 @@ openssl rand -base64 32
 
 ## Key Implementation Details
 
-### Dictionary API (Free — no key needed)
-Words are auto-filled when you type a word and click **Look up**:
-```
-GET https://api.dictionaryapi.dev/api/v2/entries/en/{word}
-```
-Returns: phonetic, audio URL, meanings, synonyms, antonyms.
+### Dictionary lookup (free — no keys needed)
+Words are auto-filled when you type a word and click **Look up**. `lib/dictionary.js` tries the Free Dictionary API first (phonetic, audio, meanings, synonyms). It is rate-limited per IP and can reject Vercel's shared IPs, so on a miss or error it falls back to Wiktionary (definitions + examples, idioms included) plus Datamuse (IPA pronunciation). `/api/dictionary` returns 404 only when the word is genuinely unknown and 503 when every source is down.
 
-### LangChain + Gemini Chat
-`lib/langchain.js` uses `RunnableWithMessageHistory` to maintain per-user conversation memory (in-memory during session). The Voca system prompt makes the AI act as a vocabulary expert.
+### LangChain chat (NVIDIA NIM)
+`lib/langchain.js` streams replies from NVIDIA's OpenAI-compatible endpoint and stores each conversation's history in MongoDB (`chat_histories`), sending the last 12 messages as context. The VOCA system prompt keeps the AI on vocabulary topics.
 
 ### Streak Tracking
 `models/User.js` has an `updateStreak()` method called whenever a word is added. It compares today's date with `lastActiveDate` to increment or reset the streak.
