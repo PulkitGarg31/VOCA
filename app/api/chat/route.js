@@ -8,7 +8,7 @@ import { streamVocaChat, clearChatHistory, loadChatHistory } from "@/lib/langcha
 import { rateLimited, clientIp } from "@/lib/rateLimit";
 import User from "@/models/User";
 import { resolveByok } from "@/lib/providers";
-import { lifetimeQuota, ipQuota, LIMITS } from "@/lib/quota";
+import { lifetimeQuota, ipQuota, refundQuota, LIMITS } from "@/lib/quota";
 
 // A short title derived from the first user message.
 function deriveTitle(msg) {
@@ -44,6 +44,7 @@ export async function GET(req) {
 // return JSON with a proper status code.
 export async function POST(req) {
   let byok = null;
+  let charged = null; // { userId, ip } once free budgets were consumed
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -94,6 +95,7 @@ export async function POST(req) {
         );
       }
       freeRemaining = quota.remaining;
+      charged = { userId, ip: clientIp(req) };
     }
 
     if (!convo) {
@@ -108,6 +110,7 @@ export async function POST(req) {
     // (bad API key, model down) still surface as a clean JSON 500.
     const gen = streamVocaChat(message, convo.conversationId, byok);
     const first = await gen.next();
+    if (first.done) throw new Error("AI returned an empty reply");
 
     // Bump recency so it sorts to the top of the recent list.
     convo.lastMessageAt = new Date();
@@ -152,6 +155,14 @@ export async function POST(req) {
     return new Response(stream, { headers });
   } catch (err) {
     console.error("Chat error:", err);
+    // Nothing was streamed, so the user got no reply: hand the credit back.
+    if (charged) {
+      try {
+        await refundQuota(charged.userId, "aiChatsUsed", charged.ip);
+      } catch (e) {
+        console.error("Chat quota refund failed:", e);
+      }
+    }
     const status = err?.status ?? err?.response?.status;
     if (byok && (status === 401 || status === 403 || (byok.provider === "gemini" && (status === 400 || status === 404)))) {
       return NextResponse.json(
@@ -159,13 +170,14 @@ export async function POST(req) {
         { status: 401 }
       );
     }
-    if (!byok && (status === 401 || status === 403)) {
-      return NextResponse.json({ error: "AI is temporarily unavailable. Please try again later." }, { status: 500 });
+    // Never echo raw upstream/DB error text (e.g. "410 status code (no body)").
+    if (byok && status) {
+      return NextResponse.json(
+        { error: `${byok.label} returned an error (${status}). Check the model in Settings, or try again later.` },
+        { status: 502 }
+      );
     }
-    return NextResponse.json(
-      { error: err.message || "AI response failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "AI is temporarily unavailable. Please try again later." }, { status: 500 });
   }
 }
 

@@ -6,7 +6,7 @@ import { useToast, useConfirm } from "@/components/Feedback";
 
 // Client-side mirror of lib/providers.js (labels + input hints only).
 const AI_PROVIDERS = [
-  { id: "nvidia", label: "NVIDIA NIM", hint: "nvapi-…", defaultModel: "meta/llama-3.3-70b-instruct" },
+  { id: "nvidia", label: "NVIDIA NIM", hint: "nvapi-…", defaultModel: "nvidia/nemotron-3.5-lightning-30b-a3b" },
   { id: "openai", label: "OpenAI", hint: "sk-…", defaultModel: "gpt-4o-mini" },
   { id: "gemini", label: "Google Gemini", hint: "AQ.… or AIza…", defaultModel: "gemini-flash-latest" },
   { id: "anthropic", label: "Anthropic Claude", hint: "sk-ant-…", defaultModel: "claude-haiku-4-5-20251001" },

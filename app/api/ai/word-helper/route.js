@@ -6,11 +6,12 @@ import User from "@/models/User";
 import { generateWordHelp } from "@/lib/langchain";
 import { rateLimited, clientIp } from "@/lib/rateLimit";
 import { resolveByok } from "@/lib/providers";
-import { lifetimeQuota, ipQuota, LIMITS } from "@/lib/quota";
+import { lifetimeQuota, ipQuota, refundQuota, LIMITS } from "@/lib/quota";
 
 // POST /api/ai/word-helper — AI example sentences + mnemonic for a word
 export async function POST(req) {
   let byok = null;
+  let charged = null; // { userId, ip } once free budgets were consumed
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -44,12 +45,22 @@ export async function POST(req) {
           { status: 429 }
         );
       }
+      charged = { userId: session.user.id, ip: clientIp(req) };
     }
 
     const text = await generateWordHelp(word.trim(), byok);
+    if (!text) throw new Error("AI returned an empty reply");
     return NextResponse.json({ text });
   } catch (err) {
     console.error("AI word-helper error:", err);
+    // The user got no help text: hand the credit back.
+    if (charged) {
+      try {
+        await refundQuota(charged.userId, "aiHelperUsed", charged.ip);
+      } catch (e) {
+        console.error("Word-helper quota refund failed:", e);
+      }
+    }
     const status = err?.status ?? err?.response?.status;
     if (byok && (status === 401 || status === 403 || (byok.provider === "gemini" && (status === 400 || status === 404)))) {
       return NextResponse.json(
@@ -57,12 +68,16 @@ export async function POST(req) {
         { status: 401 }
       );
     }
-    if (!byok && (status === 401 || status === 403)) {
+    // Never echo raw upstream/DB error text (e.g. "410 status code (no body)").
+    if (byok && status) {
       return NextResponse.json(
-        { error: "AI is temporarily unavailable. Please try again later." },
-        { status: 500 }
+        { error: `${byok.label} returned an error (${status}). Check the model in Settings, or try again later.` },
+        { status: 502 }
       );
     }
-    return NextResponse.json({ error: err.message || "AI request failed" }, { status: 500 });
+    return NextResponse.json(
+      { error: "AI is temporarily unavailable. Please try again later." },
+      { status: 500 }
+    );
   }
 }

@@ -15,7 +15,7 @@ codebase as of the AI-limits + bring-your-own-key release (`main @ 70ce75e`).
   (users, words, practice sessions, conversations, `ai_usages` counters) and
   the native-driver `chat_histories` collection for LangChain chat history.
 - **NVIDIA NIM** — powers AI chat and the word helper on the owner's key
-  (`meta/llama-3.3-70b-instruct` by default). Users can add their own
+  (`nvidia/nemotron-3.5-lightning-30b-a3b` by default). Users can add their own
   NVIDIA / OpenAI / Gemini / Anthropic key in Settings to bypass the free
   limits.
 - **Free-tier protection** (all lifetime, never reset): 50 AI chats +
@@ -79,7 +79,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 | Variable | Value | Notes |
 |---|---|---|
 | `NEXTAUTH_URL` | `https://<project>.vercel.app` | Your production URL. If you don't know the final URL yet, set it after the first deploy and redeploy. |
-| `NVIDIA_MODEL` | `meta/llama-3.1-8b-instruct` | Optional override (default: `meta/llama-3.3-70b-instruct`). **The free-tier 70B queue congests badly at times** (measured 137s to first token while 8B answered in 0.3s) — the 8B model is the reliable choice for production chat; swap back anytime via this var + redeploy. |
+| `NVIDIA_MODEL` | *(leave unset)* | Optional override (default: `nvidia/nemotron-3.5-lightning-30b-a3b`, reasoning switched off in code). NVIDIA retires free models outright (both Llama 3.x models return **410 Gone** since 2026-08-26), so if you set this, pick a model that is live on build.nvidia.com and redeploy. |
 
 ### Optional — Google sign-in
 
@@ -187,6 +187,7 @@ instructions. Afterwards update:
 | One-off 500 on the first request after idle | Serverless cold start + Atlas first connection | Retry; resume the cluster if it was auto-paused |
 | Google login error page | Redirect URI not registered | Add `https://<domain>/api/auth/callback/google` in Google console |
 | Chat replies cut off mid-stream | Function duration cap | `export const maxDuration = 60;` in the chat route |
-| Chat takes 30s+ to answer (or dies ~60s) | NVIDIA free-tier queue for the big model is congested | Set `NVIDIA_MODEL=meta/llama-3.1-8b-instruct` and redeploy |
+| Chat takes 30s+ to answer (or dies ~60s) | NVIDIA free-tier queue for that model is congested | Set `NVIDIA_MODEL` to a smaller live model and redeploy |
+| Chat replies "410 status code (no body)" | NVIDIA retired the configured model (end of life) | Set `NVIDIA_MODEL` (or the default in `lib/providers.js`) to a live model and redeploy |
 | User reports "used all 50 free chats" but is new | They share an exhausted IP, or re-registered after exhausting | Working as designed; they can add their own key |
 | Gemini BYOK "key rejected" | Bad/old key, or retired model override | Re-mint key at aistudio.google.com; clear the model override |

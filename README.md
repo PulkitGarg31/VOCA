@@ -123,8 +123,8 @@ NEXTAUTH_URL=http://localhost:3000
 # NVIDIA NIM — get a key (starts with nvapi-) at https://build.nvidia.com
 NVIDIA_API_KEY=your_nvidia_key_here
 
-# Optional: override the model (defaults to meta/llama-3.3-70b-instruct).
-# NVIDIA_MODEL=meta/llama-3.3-70b-instruct
+# Optional: override the model (defaults to nvidia/nemotron-3.5-lightning-30b-a3b).
+# NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
 
 # Optional: enable "Continue with Google". Redirect URI: <NEXTAUTH_URL>/api/auth/callback/google
 # GOOGLE_CLIENT_ID=
