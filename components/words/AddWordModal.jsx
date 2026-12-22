@@ -17,7 +17,7 @@ export default function AddWordModal({ onClose, onSaved, editWord = null }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const { loading: fetching, lookup } = useDictionary();
+  const { loading: fetching, lookup, reset } = useDictionary();
 
   useEffect(() => {
     function onKey(e) { if (e.key === "Escape") onClose(); }
@@ -29,12 +29,20 @@ export default function AddWordModal({ onClose, onSaved, editWord = null }) {
     if (!word.trim()) return;
     setError("");
     const data = await lookup(word.trim());
+    if (data === undefined) return; // replaced by a newer lookup
     if (!data) {
       // Keep the existing data — never blow away a saved definition on a miss.
       setError(`"${word.trim()}" was not found in the dictionary`);
       return;
     }
     setLookupData(data);
+  }
+
+  // A definition belongs to the word it was looked up for, so typing clears it.
+  function handleWordChange(e) {
+    setWord(e.target.value);
+    setLookupData(null);
+    reset();
   }
 
   async function handleSave() {
@@ -101,7 +109,7 @@ export default function AddWordModal({ onClose, onSaved, editWord = null }) {
                 placeholder="e.g. ephemeral"
                 value={word}
                 disabled={isEdit}
-                onChange={(e) => setWord(e.target.value)}
+                onChange={handleWordChange}
                 onKeyDown={(e) => e.key === "Enter" && handleLookup()}
               />
               <button onClick={handleLookup} disabled={fetching || !word.trim()} className="btn-ghost px-3 text-xs flex-shrink-0">

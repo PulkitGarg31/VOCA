@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 export function useWords({
   search = "",
@@ -13,6 +13,10 @@ export function useWords({
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(null);
+
+  // Number of the newest reload. A slow reply to an older search checks this
+  // and drops itself, so it can never replace newer results.
+  const latest = useRef(0);
 
   const buildParams = useCallback(
     (skipVal) => {
@@ -30,21 +34,24 @@ export function useWords({
   );
 
   const reload = useCallback(async () => {
+    const id = ++latest.current;
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/words?${buildParams(0)}`);
       const data = await res.json();
+      if (id !== latest.current) return;
       if (!res.ok) throw new Error(data.error || "Failed to fetch");
       const list = Array.isArray(data) ? data : [];
       setWords(list);
       setTotal(Number(res.headers.get("X-Total-Count")) || list.length);
     } catch (err) {
+      if (id !== latest.current) return;
       setError(err.message);
       setWords([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (id === latest.current) setLoading(false);
     }
   }, [buildParams]);
 
@@ -55,12 +62,13 @@ export function useWords({
   async function loadMore() {
     if (loadingMore) return;
     setLoadingMore(true);
+    const id = latest.current;
     try {
       // Offset from what we currently hold, so an optimistic delete can't make
       // us skip a row (a separate counter would drift out of sync).
       const res = await fetch(`/api/words?${buildParams(words.length)}`);
       const data = await res.json();
-      if (res.ok && Array.isArray(data)) {
+      if (id === latest.current && res.ok && Array.isArray(data)) {
         // De-dupe defensively in case the list shifted between fetches.
         setWords((prev) => {
           const seen = new Set(prev.map((w) => w._id));
